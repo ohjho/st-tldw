@@ -543,7 +543,7 @@ def main():
                     ],
                     help="Select an OpenRouter model for analysis",
                 )
-                model = f"ollama_chat/{or_model}"
+                model = f"openrouter/{or_model}"
             else:
                 ollama_options = (
                     get_ollama_free_models()
