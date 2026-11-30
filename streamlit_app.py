@@ -534,9 +534,9 @@ def main():
                 or_model = st.selectbox(
                     "Select Model",
                     options=[
+                        "nvidia/nemotron-3-ultra-550b-a55b:free",
                         "openrouter/free",
                         "baidu/ernie-5.5-flash-preview:free",
-                        "nvidia/nemotron-3-ultra-550b-a55b:free",
                         "nvidia/nemotron-3.5-super-vl:free",
                         "google/gemma-4-26b-a4b-it:free",
                         "nvidia/nemotron-3.5-lightning:free",
