@@ -23,7 +23,7 @@ uv run pytest
 
 ### `streamlit_app.py` — Main app
 
-- **`main()`** - Entry point. Sets up page config, sidebar controls (model, API key, temperature, max tokens), and two tabs: YouTube Transcript and Chat.
+- **`main()`** - Entry point. Sets up page config, sidebar controls (model, API key, temperature, max tokens), and two tabs: YouTube Transcript and Chat. The LLM `provider` is hardcoded to `"OpenRouter"` (the Ollama / OpenRouter radio is commented out); the Ollama branch is kept but dormant.
 - **`youtube_transcript()`** - Core feature. Fetches transcripts via SerpAPI (primary) with Supadata fallback, displays them in text/JSON/SRT tabs, and delegates AI analysis to `analyze_transcript()`.
 - **`analyze_transcript()`** - Renders the AI analysis UI (Summarize / Extract Key Points). Reads SRT transcript and video metadata from session state, builds timestamp-aware prompts with video title and description, and calls the cached `_cached_analysis()` helper.
 - **`_cached_analysis()`** - `@st.cache_data`-decorated LLM call via litellm. Cache key is `(video_id, analysis_type, model, temperature, max_tokens)` to avoid hashing large transcript strings.
@@ -34,7 +34,7 @@ uv run pytest
 - **`get_youtube_transcript_serpapi()`** - Cached (`@st.cache_data(ttl="1d")`) SerpAPI call to fetch YouTube transcripts. Primary transcript source.
 - **`get_youtube_transcript_supadata()`** - Cached (`@st.cache_data(ttl="1d")`) Supadata API call to fetch YouTube transcripts. Fallback source when SerpAPI fails. Normalizes Supadata's `{text, offset, duration}` format to `{snippet, start_ms, end_ms}` for compatibility with `raw_transcript_to_srt()`.
 - **`get_supadata_account_info()`** - Cached (5min TTL) call to Supadata `/v1/me` endpoint; displays remaining credits in the sidebar.
-- **`get_ollama_free_models()`** - Cached (`@st.cache_data(ttl="1d")`) unauthenticated GET of the published list at `https://letsgada.github.io/ollama-cloud-free-models-list/models.json` (refreshed daily). Falls back to a hardcoded list (`gpt-oss:120b`, `glm-4.7`, `gpt-oss:20b`) on network failure or empty result. Results are sorted by `_OLLAMA_PREFERENCE_ORDER` (curated for transcript-summarization fit), with unranked / newly added models alphabetical at the end. Used to populate the Ollama model selectbox in the sidebar.
+- **`get_ollama_free_models()`** - Cached (`@st.cache_data(ttl="1d")`) unauthenticated GET of the published list at `https://letsgada.github.io/ollama-cloud-free-models-list/models.json` (refreshed daily). Falls back to a hardcoded list (`gpt-oss:120b`, `glm-4.7`, `gpt-oss:20b`) on network failure or empty result. Results are sorted by `_OLLAMA_PREFERENCE_ORDER` (curated for transcript-summarization fit), with unranked / newly added models alphabetical at the end. Used to populate the Ollama model selectbox in the sidebar (only when the provider is Ollama, which is currently dormant).
 - **`get_youtube_transcript()`** - Alternative transcript fetcher using `youtube-transcript-api` directly (currently unused, kept as fallback).
 - **`get_video_metadata_oembed()`** - Cached (`@st.cache_data(ttl="1d")`) call to the free YouTube oEmbed endpoint. Returns video title, author name/URL, and thumbnail URL. No API key required.
 - **`get_video_metadata_youtube_api()`** - Cached (`@st.cache_data(ttl="1d")`) call to the YouTube Data API v3. Returns rich metadata: title, description, channel, publish date, tags, view/like counts, duration, and thumbnail. Requires `YOUTUBE_API_KEY`.
@@ -56,10 +56,10 @@ uv run pytest
 ## Key Details
 
 - **Python 3.10**, managed with `uv`
-- **Environment**: API keys loaded from `secrets.env` (gitignored). Required: `SERPAPI_KEY`, `OPENROUTER_API_KEY`. Optional: `YOUTUBE_API_KEY` (for YouTube Data API v3 metadata), `SUPADATA_API_KEY` (for Supadata transcript fallback).
+- **Environment**: API keys loaded from `secrets.env` (gitignored). Required: `SERPAPI_KEY`, `OPENROUTER_API_KEY`. Optional: `YOUTUBE_API_KEY` (for YouTube Data API v3 metadata), `SUPADATA_API_KEY` (for Supadata transcript fallback), `OLLAMA_API_KEY` (only used by the dormant Ollama Cloud path).
 - **Transcript fallback chain**: SerpAPI (primary) -> Supadata (fallback). If SerpAPI fails or key is missing, Supadata is tried automatically.
-- **LLM routing**: Uses litellm with OpenRouter free-tier models by default (e.g., `openrouter/google/gemma-3-4b-it:free`). RAG chat uses langchain's `ChatLiteLLM` wrapper.
-- **Ollama Cloud model ranking**: `_OLLAMA_PREFERENCE_ORDER` in `utils.py` is a curated tier list (Tier 1 → Tier 3) for transcript-summarization quality. Ollama Cloud's catalog and free/paid split change frequently — when new models appear or the free-tier mix shifts, re-run `get_ollama_free_models()` against a live key and re-rank the constant. Models not in the list remain selectable but sort to the end of the dropdown. The litellm prefix `ollama_chat/` is required (routes to `/api/chat`); the bare `ollama/` prefix targets `/api/generate` and 403s on Ollama Cloud.
+- **LLM routing**: OpenRouter is the active provider (switched from Ollama Cloud, which was deprecated in Nov 2026). The sidebar selectbox lists bare OpenRouter model IDs in the owner's preference order (e.g. `nvidia/nemotron-3-ultra-550b-a55b:free`, `openrouter/free`, `google/gemma-4-26b-a4b-it:free`), and `main()` prepends `openrouter/` for litellm (so `openrouter/free` becomes `openrouter/openrouter/free`) with `api_base=None`. Both the AI summary (`_cached_analysis()`) and RAG chat (langchain's `ChatLiteLLM` wrapper) take the same `model` / `api_key` / `api_base`. **Gotcha:** the litellm prefix picks the provider. An `ollama_chat/` prefix with no `api_base` makes litellm fall back to `http://localhost:11434`, which fails on Streamlit Cloud with `[Errno 99] Cannot assign requested address`.
+- **Ollama Cloud model ranking** (dormant while OpenRouter is the provider): `_OLLAMA_PREFERENCE_ORDER` in `utils.py` is a curated tier list (Tier 1 → Tier 3) for transcript-summarization quality. Ollama Cloud's catalog and free/paid split change frequently — when new models appear or the free-tier mix shifts, re-run `get_ollama_free_models()` against a live key and re-rank the constant. Models not in the list remain selectable but sort to the end of the dropdown. The litellm prefix `ollama_chat/` is required (routes to `/api/chat`); the bare `ollama/` prefix targets `/api/generate` and 403s on Ollama Cloud.
 - **RAG dependencies**: langchain, langchain-community, faiss-cpu, rank-bm25, sentence-transformers, langchain-huggingface.
 - **Device detection**: `streamlit-js-eval` queries `window.innerWidth` to auto-enable compact mode on mobile (≤600px). Detection runs once on first load; user can override via the sidebar toggle.
 - **URL query params**: `?v=VIDEO_ID` auto-loads a transcript on page load; `?method=semantic` pre-selects the RAG retrieval method; `?t=SECONDS` seeks the video to a specific timestamp (used by clickable timestamp links).
@@ -72,7 +72,7 @@ Tests live in the `tests/` directory. Pytest is configured in `pyproject.toml` w
 - `tests/test_utils.py` — unit tests for pure utility functions (no network)
 - `tests/test_oembed.py` — integration tests for oEmbed metadata fetcher (hits network)
 - `tests/test_youtube_api.py` — integration tests for YouTube Data API (requires `YOUTUBE_API_KEY`)
-- `tests/test_ollama.py` — integration tests for the Ollama Cloud LLM connection via litellm; verifies the default test model (`ollama_chat/gpt-oss:20b`) is callable and that `get_ollama_free_models()` returns a non-empty, correctly-bucketed list. Requires `OLLAMA_API_KEY`.
+- `tests/test_ollama.py` — integration tests for the Ollama Cloud LLM connection via litellm; verifies the default test model (`ollama_chat/gpt-oss:20b`) is callable and that `get_ollama_free_models()` returns a non-empty, correctly-bucketed list. Requires `OLLAMA_API_KEY` (skipped without it). Covers the deprecated Ollama Cloud provider. There is no OpenRouter integration test yet.
 
 ## Guidelines
 
