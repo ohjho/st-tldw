@@ -531,15 +531,19 @@ def main():
             api_base = None
 
             if provider == "OpenRouter":
-                model = st.selectbox(
+                or_model = st.selectbox(
                     "Select Model",
                     options=[
-                        "openrouter/openrouter/free",
-                        "openrouter/google/gemma-4-26b-a4b-it:free",
-                        "openrouter/nvidia/nemotron-3.5-lightning:free",
+                        "openrouter/free",
+                        "baidu/ernie-5.5-flash-preview:free",
+                        "nvidia/nemotron-3-ultra-550b-a55b:free",
+                        "nvidia/nemotron-3.5-super-vl:free",
+                        "google/gemma-4-26b-a4b-it:free",
+                        "nvidia/nemotron-3.5-lightning:free",
                     ],
                     help="Select an OpenRouter model for analysis",
                 )
+                model = f"ollama_chat/{or_model}"
             else:
                 ollama_options = (
                     get_ollama_free_models()
