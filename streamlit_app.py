@@ -519,7 +519,9 @@ def main():
         with tab_settings:
             st.caption(f"LLM settings:")
             # Provider selection
-            provider = "Ollama"
+            provider = (
+                "OpenRouter"  # "Ollama" # Ollama Cloud got deprecated in Nov 2026
+            )
             # provider = st.radio(
             #     "Provider",
             #     options=["Ollama Cloud", "OpenRouter"],
@@ -533,8 +535,8 @@ def main():
                     "Select Model",
                     options=[
                         "openrouter/openrouter/free",
-                        "openrouter/google/gemma-3-4b-it:free",
-                        "openrouter/mistralai/mistral-small-3.1-24b-instruct:free",
+                        "openrouter/google/gemma-4-26b-a4b-it:free",
+                        "openrouter/nvidia/nemotron-3.5-lightning:free",
                     ],
                     help="Select an OpenRouter model for analysis",
                 )
@@ -565,7 +567,12 @@ def main():
             #     type="password",
             #     help="Enter your own API key for the selected model provider",
             # )
-            api_key = custom_api_key if custom_api_key else DEFAULT_OLLAMA_API_KEY
+            default_key = (
+                DEFAULT_OR_API_KEY
+                if provider == "OpenRouter"
+                else DEFAULT_OLLAMA_API_KEY
+            )
+            api_key = custom_api_key if custom_api_key else default_key
 
             # Temperature slider
             temperature = st.slider(
